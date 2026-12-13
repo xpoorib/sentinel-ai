@@ -1,0 +1,21 @@
+{
+  "name": "sentinel-ai",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @sentinel/engine && npm run build -w @sentinel/api && npm run build -w @sentinel/node",
+    "test": "npm run test --workspaces --if-present && python3 -m unittest discover -s integrations/python/tests -v",
+    "start": "npm run start -w @sentinel/api",
+    "migrate": "npm run migrate -w @sentinel/api",
+    "admin:create": "npm run admin:create -w @sentinel/api",
+    "maintenance": "npm run maintenance -w @sentinel/api",
+    "pretest": "npm run build -w @sentinel/engine"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

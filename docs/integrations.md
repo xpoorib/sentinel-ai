@@ -1,0 +1,19 @@
+# Monitor-only Node.js and Python integrations
+
+These integrations inspect only the request path using a small signature set. They do not inspect query strings, headers, cookies or bodies, and send only rule ID, severity, event type and timestamp. A path is still processed locally, so avoid embedding credentials in URLs. Neither integration blocks traffic. Detection is incomplete and can generate false positives. They do not provide CSRF, SSRF or other protections. Optional upload and header checks exist only as explicit Node engine functions; middleware does not invoke them. Node and Python use separately implemented signatures and are not guaranteed to behave identically, especially with malformed encoding and Unicode.
+
+## API configuration
+
+Run the Sentinel API and migrations as described in the root README. Log in with an administrator, register an application and create an application credential via the API documented in `foundation.md`. Save the token in a secret manager: it is shown only once. Configure `SENTINEL_ENDPOINT` as the HTTPS origin or API base path (without `/api/v1/events`) and `SENTINEL_APPLICATION_TOKEN` as that application's credential. Use TLS for network communication. `SENTINEL_ALLOW_LOCAL_HTTP=true` permits plain HTTP only to loopback names for local development; never use it for production.
+
+## Node.js / TypeScript
+
+From this checkout run `npm ci && npm run build`, then run `node examples/node/app.mjs` with the environment variables above. `@sentinel/node` and `@sentinel/engine` are private workspace packages, not published to npm. Installation outside this monorepo has not been verified. Attach `sentinelMiddleware(client)` before the app's routes. The middleware reports asynchronously through an instance-specific bounded in-flight pool (default 32); overflow, network errors and non-2xx responses are reported as sanitized reason strings to the optional callback. There are no retries or durable queues, and events may be lost during failures or shutdown. The SDK rejects redirects, validates and projects event fields, bounds request time and does not surface response bodies or credentials in error results. Do not put sensitive values in event identifiers.
+
+## Python WSGI
+
+Install locally with `python3 -m pip install ./integrations/python` (or make the `integrations/python` directory importable); the package is not published. Set the same environment variables and run `python3 examples/python/app.py`. Wrap a WSGI application with `SentinelMiddleware(app, reporter)`. Construct a separate `Reporter` after each worker process starts; do not share it across forks. Its background thread uses a bounded queue (default 32), a finite network timeout and no redirect following. On shutdown call `reporter.close(timeout=...)`; the boolean result indicates whether the worker finished. The optional `on_failure` callback receives only `busy`, `http_error` or `network_error`, and must not raise. Queued events can be lost on crash, forced shutdown, queue overflow or network failures; there are no retries. This integration has been tested end-to-end with the Sentinel API and PostgreSQL in an isolated local environment, not with every WSGI server or framework.
+
+## Validation and troubleshooting
+
+Run `npm test` for JavaScript and Python tests. To include the real PostgreSQL integration tests, set `SENTINEL_TEST_DATABASE_URL` to a dedicated database first; tests create and remove isolated schemas. Check the reporting callback if events do not arrive. Verify the API is ready, the credential has not been revoked, the endpoint and TLS configuration are correct, and the API's documented rate limits are not being exceeded. Do not log credentials, URLs containing secrets or request bodies. Use local test endpoints only; never test against a system without authorization.
